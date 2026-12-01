@@ -49,15 +49,33 @@ function renderBoard() {
     }
 }
 
-function moveLeft() {
+function moveTiles(direction) {
     let moved = false;
 
-    for (let row = 0; row < boardSize; row++) {
-        const rowStart = row * boardSize;
+    for (let line = 0; line < boardSize; line++) {
+        let start = line * boardSize;
+        let step = 1;
+
+        if (direction === 'ArrowRight') {
+            start = start + boardSize - 1;
+            step = -1;
+        }
+
+        if (direction === 'ArrowUp') {
+            start = line;
+            step = boardSize;
+        }
+
+        if (direction === 'ArrowDown') {
+            start = (boardSize - 1) * boardSize + line;
+            step = -boardSize;
+        }
+
         const merged = [];
 
-        for (let column = 0; column < boardSize; column++) {
-            let value = tiles[rowStart + column];
+        for (let position = 0; position < boardSize; position++) {
+            const index = start + position * step;
+            let value = tiles[index];
 
             if (value === 0) {
                 continue;
@@ -76,14 +94,14 @@ function moveLeft() {
             merged.push(0);
         }
 
-        for (let column = 0; column < boardSize; column++) {
-            const index = rowStart + column;
+        for (let position = 0; position < boardSize; position++) {
+            const index = start + position * step;
 
-            if (tiles[index] !== merged[column]) {
+            if (tiles[index] !== merged[position]) {
                 moved = true;
             }
 
-            tiles[index] = merged[column];
+            tiles[index] = merged[position];
         }
     }
 
@@ -95,9 +113,12 @@ function moveLeft() {
 }
 
 document.addEventListener('keydown', function (event) {
-    if (event.key === 'ArrowLeft') {
+    const key = event.key;
+
+    if (key === 'ArrowLeft' || key === 'ArrowRight' ||
+        key === 'ArrowUp' || key === 'ArrowDown') {
         event.preventDefault();
-        moveLeft();
+        moveTiles(key);
     }
 });
 
