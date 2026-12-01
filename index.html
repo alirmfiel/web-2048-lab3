@@ -4,9 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>2048</title>
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
     <script src="mobile-controls.js" defer></script>
+    <script src="leaderboard-controls.js" defer></script>
 </head>
 <body>
 <main>
@@ -45,6 +47,10 @@
             </thead>
             <tbody id="records"></tbody>
         </table>
+
+        <p>
+            <button id="clear-records" type="button">Очистить таблицу</button>
+        </p>
     </details>
 
     <div id="mobile-controls" role="group" aria-label="Управление плитками">
