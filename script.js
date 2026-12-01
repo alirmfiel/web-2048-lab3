@@ -22,6 +22,8 @@ function addRandomTile() {
 }
 
 function startGame() {
+    gameOverMessage.hidden = true;
+
     for (let index = 0; index < cellCount; index++) {
         tiles[index] = 0;
     }
@@ -47,6 +49,29 @@ function renderBoard() {
 
         board.append(cell);
     }
+}
+
+function hasAvailableMoves() {
+    for (let row = 0; row < boardSize; row++) {
+        for (let column = 0; column < boardSize; column++) {
+            const index = row * boardSize + column;
+            const value = tiles[index];
+
+            if (value === 0) {
+                return true;
+            }
+
+            if (column < boardSize - 1 && value === tiles[index + 1]) {
+                return true;
+            }
+
+            if (row < boardSize - 1 && value === tiles[index + boardSize]) {
+                return true;
+            }
+        }
+    }
+
+    return false;
 }
 
 function moveTiles(direction) {
@@ -109,6 +134,10 @@ function moveTiles(direction) {
         addRandomTile();
         score.textContent = points;
         renderBoard();
+
+        if (!hasAvailableMoves()) {
+            gameOverMessage.hidden = false;
+        }
     }
 }
 
@@ -123,4 +152,5 @@ document.addEventListener('keydown', function (event) {
 });
 
 restartButton.addEventListener('click', startGame);
+const gameOverMessage = document.querySelector('#game-over');
 startGame();
