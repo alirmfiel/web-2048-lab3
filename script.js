@@ -35,6 +35,7 @@ let points = 0;
 let previousTiles = null;
 let previousPoints = 0;
 let recordSaved = false;
+let animationTimer = null;
 
 let records = [];
 const savedRecords = localStorage.getItem('2048-records');
@@ -170,17 +171,17 @@ function loadGame() {
     previousPoints = game.previousPoints;
     recordSaved = game.recordSaved === true;
 
-    score.textContent = points;
-    renderBoard();
-
-    gameOverMessage.hidden = hasAvailableMoves();
-    undoButton.disabled = previousTiles === null || !gameOverMessage.hidden;
+    showGame();
     updateRecordForm();
 }
 
+function stopMoveAnimation() {
+    clearTimeout(animationTimer);
+    animationTimer = null;
+}
+
 function startGame() {
-    gameOverMessage.hidden = true;
-    undoButton.disabled = true;
+    stopMoveAnimation();
 
     points = 0;
     previousTiles = null;
@@ -197,8 +198,7 @@ function startGame() {
     addRandomTile();
     addRandomTile();
 
-    score.textContent = points;
-    renderBoard();
+    showGame();
     saveGame();
 }
 
@@ -225,13 +225,76 @@ function hasAvailableMoves() {
     return false;
 }
 
+function showGame() {
+    score.textContent = points;
+    renderBoard();
+
+    gameOverMessage.hidden = hasAvailableMoves();
+    undoButton.disabled = previousTiles === null || !gameOverMessage.hidden;
+}
+
+function animateMove(movements, mergedCells) {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        showGame();
+        return;
+    }
+
+    const duration = 140;
+
+    // Старые плитки остаются на поле, пока летят к новым клеткам.
+    for (let index = 0; index < movements.length; index++) {
+        const movement = movements[index];
+
+        if (movement.from === movement.to) {
+            continue;
+        }
+
+        const tile = board.children[movement.from];
+        const target = board.children[movement.to];
+        const x = target.offsetLeft - tile.offsetLeft;
+        const y = target.offsetTop - tile.offsetTop;
+
+        tile.style.position = 'relative';
+        tile.style.zIndex = '1';
+        tile.animate([
+            { transform: 'translate(0, 0)' },
+            { transform: `translate(${x}px, ${y}px)` }
+        ], {
+            duration: duration,
+            easing: 'ease-out',
+            fill: 'forwards'
+        });
+    }
+
+    animationTimer = setTimeout(function () {
+        animationTimer = null;
+        showGame();
+
+        // После перемещения выделяем плитки, полученные слиянием.
+        for (let index = 0; index < mergedCells.length; index++) {
+            const cell = board.children[mergedCells[index]];
+
+            cell.animate([
+                { transform: 'scale(1)' },
+                { transform: 'scale(1.12)' },
+                { transform: 'scale(1)' }
+            ], {
+                duration: 150,
+                easing: 'ease-out'
+            });
+        }
+    }, duration);
+}
+
 function moveTiles(direction) {
-    if (!gameOverMessage.hidden) {
+    if (!gameOverMessage.hidden || animationTimer !== null) {
         return;
     }
 
     const tilesBeforeMove = tiles.slice();
     const pointsBeforeMove = points;
+    const movements = [];
+    const mergedCells = [];
     let moved = false;
 
     for (let line = 0; line < boardSize; line++) {
@@ -257,33 +320,53 @@ function moveTiles(direction) {
 
         for (let position = 0; position < boardSize; position++) {
             const index = start + position * step;
-            let value = tiles[index];
 
-            if (value === 0) {
+            if (tiles[index] === 0) {
                 continue;
             }
 
-            while (merged.length > 0 && merged[merged.length - 1] === value) {
-                merged.pop();
-                value = value * 2;
-                points = points + value;
+            const tile = {
+                value: tiles[index],
+                origins: [index]
+            };
+
+            // Запоминаем исходные клетки всех плиток в слиянии.
+            while (merged.length > 0 &&
+            merged[merged.length - 1].value === tile.value) {
+                const previousTile = merged.pop();
+                tile.origins = previousTile.origins.concat(tile.origins);
+                tile.value = tile.value * 2;
+                points = points + tile.value;
             }
 
-            merged.push(value);
-        }
-
-        while (merged.length < boardSize) {
-            merged.push(0);
+            merged.push(tile);
         }
 
         for (let position = 0; position < boardSize; position++) {
             const index = start + position * step;
+            let value = 0;
 
-            if (tiles[index] !== merged[position]) {
+            if (position < merged.length) {
+                const tile = merged[position];
+                value = tile.value;
+
+                for (let origin = 0; origin < tile.origins.length; origin++) {
+                    movements.push({
+                        from: tile.origins[origin],
+                        to: index
+                    });
+                }
+
+                if (tile.origins.length > 1) {
+                    mergedCells.push(index);
+                }
+            }
+
+            if (tiles[index] !== value) {
                 moved = true;
             }
 
-            tiles[index] = merged[position];
+            tiles[index] = value;
         }
     }
 
@@ -292,17 +375,14 @@ function moveTiles(direction) {
         previousPoints = pointsBeforeMove;
 
         addRandomTile();
-        score.textContent = points;
-        renderBoard();
-
-        gameOverMessage.hidden = hasAvailableMoves();
-        undoButton.disabled = !gameOverMessage.hidden;
         saveGame();
+        animateMove(movements, mergedCells);
     }
 }
 
 function undoMove() {
-    if (previousTiles === null || !gameOverMessage.hidden) {
+    if (previousTiles === null || !gameOverMessage.hidden ||
+        animationTimer !== null) {
         return;
     }
 
@@ -312,10 +392,8 @@ function undoMove() {
 
     points = previousPoints;
     previousTiles = null;
-    undoButton.disabled = true;
 
-    score.textContent = points;
-    renderBoard();
+    showGame();
     saveGame();
 }
 
