@@ -12,6 +12,25 @@ const boardSize = 4;
 const cellCount = boardSize * boardSize;
 const tiles = [];
 
+const tileColors = {
+    2: ['#dcece3', '#172d28'],
+    4: ['#b9dfcd', '#172d28'],
+    8: ['#8bc9af', '#172d28'],
+    16: ['#5eaf91', '#172d28'],
+    32: ['#397e67', '#fff'],
+    64: ['#285f50', '#fff'],
+    128: ['#f5e1a3', '#172d28'],
+    256: ['#efc76b', '#172d28'],
+    512: ['#e5a84e', '#172d28'],
+    1024: ['#c77935', '#172d28'],
+    2048: ['#824523', '#fff'],
+    4096: ['#59488a', '#fff'],
+    8192: ['#3d4d85', '#fff'],
+    16384: ['#743f66', '#fff'],
+    32768: ['#334155', '#fff'],
+    65536: ['#382c3e', '#fff']
+};
+
 let points = 0;
 let previousTiles = null;
 let previousPoints = 0;
@@ -43,10 +62,20 @@ function renderBoard() {
 
     for (let index = 0; index < cellCount; index++) {
         const cell = document.createElement('div');
+        const value = tiles[index];
         cell.classList.add('cell');
 
-        if (tiles[index] !== 0) {
-            cell.textContent = tiles[index];
+        if (value !== 0) {
+            cell.textContent = value;
+            const colors = tileColors[value];
+
+            if (colors) {
+                cell.style.backgroundColor = colors[0];
+                cell.style.color = colors[1];
+            } else {
+                cell.style.backgroundColor = '#172d28';
+                cell.style.color = '#fff';
+            }
         }
 
         board.append(cell);
