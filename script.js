@@ -1,11 +1,28 @@
 const board = document.querySelector('#board');
 const score = document.querySelector('#score');
 const restartButton = document.querySelector('#restart');
+const undoButton = document.querySelector('#undo');
+const gameOverMessage = document.querySelector('#game-over');
+const gameOverText = document.querySelector('#game-over-text');
+const recordForm = document.querySelector('#record-form');
+const playerNameInput = document.querySelector('#player-name');
+const recordsBody = document.querySelector('#records');
 
 const boardSize = 4;
 const cellCount = boardSize * boardSize;
 const tiles = [];
+
 let points = 0;
+let previousTiles = null;
+let previousPoints = 0;
+let recordSaved = false;
+
+let records = [];
+const savedRecords = localStorage.getItem('2048-records');
+
+if (savedRecords !== null) {
+    records = JSON.parse(savedRecords);
+}
 
 function addRandomTile() {
     let index = Math.floor(Math.random() * cellCount);
@@ -21,21 +38,6 @@ function addRandomTile() {
     }
 }
 
-function startGame() {
-    gameOverMessage.hidden = true;
-
-    for (let index = 0; index < cellCount; index++) {
-        tiles[index] = 0;
-    }
-
-    addRandomTile();
-    addRandomTile();
-
-    points = 0;
-    score.textContent = points;
-    renderBoard();
-}
-
 function renderBoard() {
     board.textContent = '';
 
@@ -49,6 +51,126 @@ function renderBoard() {
 
         board.append(cell);
     }
+}
+
+function updateRecordForm() {
+    recordForm.hidden = recordSaved;
+
+    if (recordSaved) {
+        gameOverText.textContent = 'Ваш рекорд сохранён';
+    } else {
+        gameOverText.textContent = 'Игра окончена';
+    }
+}
+
+function renderRecords() {
+    recordsBody.textContent = '';
+
+    for (let index = 0; index < records.length; index++) {
+        const record = records[index];
+        const row = recordsBody.insertRow();
+
+        row.insertCell().textContent = record.name;
+        row.insertCell().textContent = record.points;
+        row.insertCell().textContent = record.date;
+    }
+}
+
+function saveRecord(event) {
+    event.preventDefault();
+
+    if (gameOverMessage.hidden || recordSaved) {
+        return;
+    }
+
+    const playerName = playerNameInput.value.trim();
+
+    if (playerName === '') {
+        playerNameInput.value = '';
+        playerNameInput.reportValidity();
+        return;
+    }
+
+    records.push({
+        name: playerName,
+        points: points,
+        date: new Date().toLocaleDateString('ru-RU')
+    });
+
+    records.sort(function (first, second) {
+        return second.points - first.points;
+    });
+
+    records = records.slice(0, 10);
+    localStorage.setItem('2048-records', JSON.stringify(records));
+
+    recordSaved = true;
+    updateRecordForm();
+    renderRecords();
+    saveGame();
+}
+
+function saveGame() {
+    const game = {
+        tiles: tiles,
+        points: points,
+        previousTiles: previousTiles,
+        previousPoints: previousPoints,
+        recordSaved: recordSaved
+    };
+
+    localStorage.setItem('2048-game', JSON.stringify(game));
+}
+
+function loadGame() {
+    const savedGame = localStorage.getItem('2048-game');
+
+    if (savedGame === null) {
+        startGame();
+        return;
+    }
+
+    const game = JSON.parse(savedGame);
+
+    for (let index = 0; index < cellCount; index++) {
+        tiles[index] = game.tiles[index];
+    }
+
+    points = game.points;
+    previousTiles = game.previousTiles;
+    previousPoints = game.previousPoints;
+    recordSaved = game.recordSaved === true;
+
+    score.textContent = points;
+    renderBoard();
+
+    gameOverMessage.hidden = hasAvailableMoves();
+    undoButton.disabled = previousTiles === null || !gameOverMessage.hidden;
+    updateRecordForm();
+}
+
+function startGame() {
+    gameOverMessage.hidden = true;
+    undoButton.disabled = true;
+
+    points = 0;
+    previousTiles = null;
+    previousPoints = 0;
+    recordSaved = false;
+
+    recordForm.reset();
+    updateRecordForm();
+
+    for (let index = 0; index < cellCount; index++) {
+        tiles[index] = 0;
+    }
+
+    addRandomTile();
+    addRandomTile();
+
+    score.textContent = points;
+    renderBoard();
+    saveGame();
 }
 
 function hasAvailableMoves() {
@@ -75,6 +197,12 @@ function hasAvailableMoves() {
 }
 
 function moveTiles(direction) {
+    if (!gameOverMessage.hidden) {
+        return;
+    }
+
+    const tilesBeforeMove = tiles.slice();
+    const pointsBeforeMove = points;
     let moved = false;
 
     for (let line = 0; line < boardSize; line++) {
@@ -131,17 +259,42 @@ function moveTiles(direction) {
     }
 
     if (moved) {
+        previousTiles = tilesBeforeMove;
+        previousPoints = pointsBeforeMove;
+
         addRandomTile();
         score.textContent = points;
         renderBoard();
 
-        if (!hasAvailableMoves()) {
-            gameOverMessage.hidden = false;
-        }
+        gameOverMessage.hidden = hasAvailableMoves();
+        undoButton.disabled = !gameOverMessage.hidden;
+        saveGame();
     }
 }
 
+function undoMove() {
+    if (previousTiles === null || !gameOverMessage.hidden) {
+        return;
+    }
+
+    for (let index = 0; index < cellCount; index++) {
+        tiles[index] = previousTiles[index];
+    }
+
+    points = previousPoints;
+    previousTiles = null;
+    undoButton.disabled = true;
+
+    score.textContent = points;
+    renderBoard();
+    saveGame();
+}
+
 document.addEventListener('keydown', function (event) {
+    if (!gameOverMessage.hidden) {
+        return;
+    }
+
     const key = event.key;
 
     if (key === 'ArrowLeft' || key === 'ArrowRight' ||
@@ -152,5 +305,8 @@ document.addEventListener('keydown', function (event) {
 });
 
 restartButton.addEventListener('click', startGame);
-const gameOverMessage = document.querySelector('#game-over');
-startGame();
+undoButton.addEventListener('click', undoMove);
+recordForm.addEventListener('submit', saveRecord);
+
+renderRecords();
+loadGame();
