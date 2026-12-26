@@ -40,4 +40,4 @@
 - **Группа:** К3360
 - **Репозиторий:** [web-2048-lab3](https://github.com/alirmfiel/web-2048-lab3)
 - **Опубликованная игра:** [[ссылка на сайт]](https://alirmfiel.github.io/web-2048-lab3/)
-- **Видеодемонстрация:** [[ссылка на видео]](https://github.com/alirmfiel/web-2048-lab3)
+- **Видеодемонстрация:** [ссылка на видео](https://drive.google.com/file/d/1L9Y9r-kdbOiLmvmgD0G3ud-4E84rTmAA/view?usp=sharing)
